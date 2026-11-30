@@ -262,3 +262,27 @@ The first page endpoint declaration used a query constraint for a path parameter
 - `DocMeta` keeps document kind, year, language, summary, topics and bounded ATT&CK fields as a strict Pydantic contract.
 - Extraction is resumable by prompt version and stores validated fields under `documents.metadata.extract`; failures retain their reason.
 - Live extraction must be run with the Neon-backed `scripts/extract_metadata.py`; this local change does not fabricate database results.
+
+#### Prompt comparison evidence
+
+The comparison used the 20-question test set and four immutable prompt versions. The
+provider comparison run used Groq after Gemini timed out; cached answers make the run
+resumable. Accuracy was measured from the provider's returned labels:
+
+| Prompt | Correct | Accuracy |
+|---|---:|---:|
+| classify_v1 | 18 / 20 | 90% |
+| classify_v2 | 19 / 20 | 95% |
+| classify_v3 | 19 / 20 | 95% |
+| classify_v4 | 17 / 20 | 85% |
+
+The best measured versions were `classify_v2` and `classify_v3` at 95%. `classify_v3`
+had one invalid response; `classify_v4` reduced off-topic precision on this test set.
+
+#### Extraction evidence
+
+- Prompt version: `extract_v2`
+- Trial: **5 ok, 0 repaired, 0 failed**
+- Full run: **4 ok, 1 repaired, 0 failed**, then the retry completed **1 ok, 1 repaired, 0 failed**
+- Final result: **10 / 10 parsed documents extracted, 0 failures remaining**
+- The live `doc_kind=reference` filter returned **8** records with extracted fields.

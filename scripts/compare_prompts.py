@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -31,7 +32,8 @@ async def main() -> None:
         matrix = Counter()
         for row in rows:
             key = f"{version}:{row['question']}"
-            path = cache_dir / (str(abs(hash(key))) + ".json")
+            digest = hashlib.sha256(key.encode()).hexdigest()[:24]
+            path = cache_dir / f"{digest}.json"
             if path.exists():
                 got = json.loads(path.read_text())["got"]
             else:
