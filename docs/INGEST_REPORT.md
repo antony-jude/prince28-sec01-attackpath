@@ -1,5 +1,7 @@
 # D10 ingestion report
 
+<!-- generated:start -->
+
 ## Queue design
 
 - `POST /v1/ingest` writes an `ingest_jobs` row and one `ingest_items` row per manifest record, then returns `202`.
@@ -15,3 +17,4 @@
 - Live request: HTTP 202 with the admin token; HTTP 401 without it
 
 The worker service is included in `docker-compose.yml` and uses the same image as the API.
+<!-- generated:end -->
