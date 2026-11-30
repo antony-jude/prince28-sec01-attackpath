@@ -34,6 +34,7 @@ services:
     environment: &app-env
       APP_ENV: local
       DATABASE_URL: postgresql://app:app@db:5432/app # pragma: allowlist secret
+      REDIS_URL: redis://redis:6379
     depends_on:
       db:
         condition: service_healthy
@@ -61,6 +62,20 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+  worker:
+    build: .
+    command: ["arq", "attackpath.workers.main.WorkerSettings"]
+    environment: *app-env
+    volumes:
+      - ./data/raw:/app/data/raw:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:

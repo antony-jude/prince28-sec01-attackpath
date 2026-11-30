@@ -255,6 +255,13 @@ The first page endpoint declaration used a query constraint for a path parameter
 - The prompt explicitly keeps ATTACKpath defensive, admits uncertainty, and states that documents are not connected until Week 3.
 - Local provider timings and token comparison will be filled after the two provider keys are supplied; CI uses `FakeLLM` and never needs keys.
 
+### D10 · Queue and worker
+
+- Added `ingest_jobs` and `ingest_items` with resumable item states and attempt counts.
+- Added admin-protected `POST /v1/ingest`, progress, and dead-letter endpoints.
+- Added queue and worker modules plus a Compose worker service.
+- The database-backed worker rehearsal and kill/restart counts are still to be recorded in `docs/INGEST_REPORT.md` after the local Redis/Postgres stack is started.
+
 ### D09 · Prompts and structured output
 
 - Best router prompt: `classify_v4`; four immutable classifier versions are committed.
