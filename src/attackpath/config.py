@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 30.0
     usd_inr: float = 95.0
     prompts_dir: Path = Path("prompts")
+    redis_url: str = "redis://localhost:6379"
+    manifest_file: Path = Path("data/manifest.jsonl")
+    admin_token: str = ""
+    ingest_max_tries: int = 3
+    ingest_rpm: float = 12.0
 
 
 @lru_cache

@@ -22,6 +22,10 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def document_id(sha256: str) -> str:
+    return "parsed-" + sha256[:32]
+
+
 def manifest_rows(root: Path) -> dict[str, dict[str, Any]]:
     manifest = root / "data" / "manifest.jsonl"
     if not manifest.exists():
