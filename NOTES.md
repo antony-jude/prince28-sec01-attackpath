@@ -270,6 +270,7 @@ The first page endpoint declaration used a query constraint for a path parameter
 - Extraction is resumable by prompt version and stores validated fields under `documents.metadata.extract`; failures retain their reason.
 - Live extraction must be run with the Neon-backed `scripts/extract_metadata.py`; this local change does not fabricate database results.
 
+<!-- prompts:start -->
 #### Prompt comparison evidence
 
 The comparison used the 20-question test set and four immutable prompt versions. The
@@ -293,3 +294,4 @@ had one invalid response; `classify_v4` reduced off-topic precision on this test
 - Full run: **4 ok, 1 repaired, 0 failed**, then the retry completed **1 ok, 1 repaired, 0 failed**
 - Final result: **10 / 10 parsed documents extracted, 0 failures remaining**
 - The live `doc_kind=reference` filter returned **8** records with extracted fields.
+<!-- prompts:end -->
