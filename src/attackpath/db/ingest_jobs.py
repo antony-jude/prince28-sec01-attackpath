@@ -31,10 +31,45 @@ class IngestRepository:
             return None
         counts = {status: 0 for status in ("queued", "running", "done", "skipped", "failed")}
         pages = 0
-        for item in job.items:
+        # Explicitly load the children; lazy-loading a relationship is not
+        # supported from an async SQLAlchemy context (it raises MissingGreenlet).
+        items = list(
+            await self.session.scalars(select(IngestItem).where(IngestItem.job_id == job_id))
+        )
+        for item in items:
             counts[item.status] = counts.get(item.status, 0) + 1
             pages += item.pages
-        return {"job_id": job.id, "requested": job.requested, **counts, "pages": pages}
+        finished = counts["queued"] == 0 and counts["running"] == 0
+        dead_letter = [
+            {
+                "id": item.id,
+                "job_id": item.job_id,
+                "record": item.record,
+                "error": item.error,
+                "attempts": item.attempts,
+            }
+            for item in items
+            if item.status == "failed"
+        ]
+        return {
+            "job_id": job.id,
+            "requested": job.requested,
+            "status": "finished" if finished else "running",
+            "counts": counts,
+            # Keep the flat counters for callers of the original API shape.
+            **counts,
+            "pages": pages,
+            "dead_letter": dead_letter,
+        }
+
+    async def open_item_ids(self) -> list[int]:
+        """Return items that are still eligible for worker delivery/retry."""
+        rows = await self.session.scalars(
+            select(IngestItem.id)
+            .where(IngestItem.status.in_(("queued", "running")))
+            .order_by(IngestItem.id)
+        )
+        return list(rows)
 
     async def dead_letter(self, limit=50) -> list[dict]:
         rows = await self.session.scalars(

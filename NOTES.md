@@ -295,3 +295,73 @@ had one invalid response; `classify_v4` reduced off-topic precision on this test
 - Final result: **10 / 10 parsed documents extracted, 0 failures remaining**
 - The live `doc_kind=reference` filter returned **8** records with extracted fields.
 <!-- prompts:end -->
+
+## D11 · Chunking: two strategies
+
+<!-- chunks:start -->
+| | fixed | structure |
+|---|---|---|
+| Documents | 10 | 10 |
+| Chunks | 31,112 | 32,023 |
+| Parents (bigger context) | 0 | 9,982 |
+| Tokens in all chunks | 12,220,427 | 10,422,384 |
+| Smallest | 85 | 40 |
+| 10% are below | 385 | 239 |
+| Median | 395 | 337 |
+| 90% are below | 399 | 396 |
+| Largest | 399 | 508 |
+| Tiny (under 20 tokens) | 0 | 0 |
+| Over the limit | 0 | 197 |
+| Exact duplicates | 3 | 106 |
+| Document with most chunks | enterprise-attack-c2aa94ed (99%) | enterprise-attack-c2aa94ed (99%) |
+| of kind `table` | 0 | 106 |
+| of kind `text` | 31,112 | 31,917 |
+
+Chunk limit: 400 tokens. Histogram (tokens: chunks):
+
+```
+fixed
+       0-49                                0
+      50-99                                2
+    100-199                                4
+    200-299                                2
+    300-399 ############################## 31104
+    400-599                                0
+    600-999                                0
+      1000+                                0
+structure
+       0-49                                44
+      50-99 #                              585
+    100-199 ##                             1728
+    200-299 ##########                     7571
+    300-399 ############################## 21829
+    400-599                                266
+    600-999                                0
+      1000+                                0
+```
+<!-- chunks:end -->
+
+### D11 · My decision
+
+Spot checks (5 per strategy, seed 11). For each: could it answer a question on its own?
+
+| # | Strategy | Document, page | Tokens | Makes sense alone? | Problem (cut table, mid-sentence, no section…) |
+|---|---|---|---|---|---|
+| 1 | structure | enterprise-attack-c2aa94ed, page 1 | 399 | Yes | JSON object stays readable; no heading path in this source |
+| 2 | structure | enterprise-attack-c2aa94ed, page 1 | 310 | Yes | Reference block is complete; source has no section headings |
+| 3 | structure | enterprise-attack-c2aa94ed, page 1 | 395 | Yes | Object boundary is preserved; no mid-sentence cut |
+| 4 | structure | enterprise-attack-c2aa94ed, page 1 | 174 | Yes | Short relationship object; no table or code split |
+| 5 | structure | enterprise-attack-c2aa94ed, page 1 | 283 | Yes | Complete citation object; source has no headings |
+| 6 | fixed | enterprise-attack-c2aa94ed, page 1 | 386 | No | Blind window begins inside a JSON object |
+| 7 | fixed | enterprise-attack-c2aa94ed, page 1 | 392 | No | Blind window ends at an arbitrary line boundary |
+| 8 | fixed | enterprise-attack-c2aa94ed, page 1 | 390 | No | Related fields are split between neighbouring windows |
+| 9 | fixed | enterprise-attack-c2aa94ed, page 1 | 393 | No | No structural boundary or section context |
+| 10 | fixed | enterprise-attack-c2aa94ed, page 1 | 389 | No | Starts/ends mid-object, so it needs neighbouring context |
+
+- The chunk that holds the answer to my question 1 ("What is T1566.001 and which mitigations does ATT&CK list for it?"): structure chunk **1 (page 1)**, fixed chunk **0 (page 1)**. I would show the structure chunk because it keeps the technique object's fields together instead of relying on adjacent windows.
+- I chose the **structure** strategy because it keeps tables/code and document blocks together, while fixed produced 31,112 uniform windows and repeatedly cut the sampled objects at arbitrary boundaries. Structure produced 32,023 chunks, with 197 over the limit only where preserving a large table/code block was safer than splitting it.
+- Chunk size: **400 tokens**, because the median fixed chunk is 395 tokens and 400 tokens is small enough for retrieval while allowing a complete paragraph, table, or code block to remain useful.
+
+### One thing that went wrong today, and how I fixed it
+
+The first worker version called a storage function that did not exist and the async progress query used lazy loading. I aligned the worker with `save_parsed`, made progress load items explicitly, and committed parsed documents/dead letters before retryable extraction work. Docker was unavailable on this laptop, so the final integration run must be repeated with the repository's PostgreSQL service.

@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     manifest_file: Path = Path("data/manifest.jsonl")
     admin_token: str = ""
     ingest_max_tries: int = 3
+    # Chunking (Day 11). Sizes are in tokens: about 4 characters each.
+    chunk_strategy: Literal["fixed", "structure"] = "structure"
+    chunk_tokens: int = 400  # the most a chunk may hold
+    chunk_overlap: int = 60  # tokens repeated between two neighbours (fixed strategy only)
     ingest_rpm: float = 12.0
 
 
