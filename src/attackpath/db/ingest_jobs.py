@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from attackpath.db.models import Document, IngestItem, IngestJob
+from attackpath.db.models import Document, IngestItem, IngestJob, ParseFailure
 
 
 class IngestRepository:
@@ -11,10 +11,13 @@ class IngestRepository:
         self.session = session
 
     async def known_ids(self) -> set[str]:
-        rows = await self.session.scalars(
+        document_ids = await self.session.scalars(
             select(Document.external_id).where(Document.doc_type != "record")
         )
-        return {row for row in rows if row}
+        failure_hashes = await self.session.scalars(select(ParseFailure.sha256))
+        return {row for row in document_ids if row} | {
+            "parsed-" + digest[:32] for digest in failure_hashes if digest
+        }
 
     async def create(self, records: list[dict]) -> tuple[str, list[int]]:
         job = IngestJob(id=uuid.uuid4().hex, requested=len(records))
