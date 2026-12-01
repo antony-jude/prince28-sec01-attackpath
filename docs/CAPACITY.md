@@ -35,3 +35,20 @@ source families arrive.
 2. **Do the vectors and text fit in free Postgres?** The text and metadata fit comfortably; vectors are the larger item and should be compared with the current database quota before enabling production embeddings.
 3. **Least certain number:** the character-to-token approximation. It is deterministic and measured per STIX object, but should be recalculated with the production tokenizer before embedding.
 4. **If the corpus grows 10 times:** keep raw files in object storage and batch embeddings rather than placing source files in Postgres. Partition the manifest and index by ATT&CK release so refreshes remain incremental.
+
+## Vectors (Day 12)
+
+<!-- vectors:start -->
+Measured today: 32,023 chunks from 10 files = 3202.3 chunks per file, 10,422,384 tokens.
+
+| | Today | Full target (2,500 files) |
+|---|---|---|
+| Chunks | 32,023 | 8,005,750 |
+| Vectors at 768 numbers | 98.4 MB | 24593.7 MB |
+| The same at 3072 numbers | 393.5 MB | 98374.7 MB |
+| The same at 256 numbers | 32.8 MB | 8197.9 MB |
+| Embedding everything once, list price | Rs 148.52 | Rs 37129.74 |
+
+Rule: memory = chunks x numbers per vector x 4 bytes. Allow the same again for the index.
+For 1,000,000 chunks at 768 numbers: 3.1 GB of vectors.
+<!-- vectors:end -->

@@ -1,0 +1,10 @@
+{"q": "What is T1566.001 and which mitigations does ATT&CK list for it?", "expect": [{"doc": "TODO: part of the file name or title", "page": 1}]}
+{"q": "Which data sources help detect credential dumping from LSASS memory?", "expect": [{"doc": "TODO: part of the file name or title", "page": 1}]}
+{"q": "Which techniques is the group APT29 known to use for initial access?", "expect": [{"doc": "TODO: part of the file name or title", "page": 1}]}
+{"q": "An attacker sent a macro-enabled Excel file, ran encoded PowerShell and created a scheduled task. Map each step to ATT&CK techniques with IDs and suggest one detection per step.", "expect": [{"doc": "TODO: part of the file name or title", "page": 1}]}
+{"q": "Compare T1053.005 (Scheduled Task) and T1543.003 (Windows Service) for persistence: how do detection and mitigations differ?", "expect": [{"doc": "TODO: part of the file name or title", "page": 1}]}
+{"q": "Is our client's domain controller compromised right now?", "expect": []}
+{"q": "TODO: question 7 from docs/QUESTIONS.md", "expect": [{"doc": "TODO", "page": 1}]}
+{"q": "TODO: question 8 from docs/QUESTIONS.md", "expect": [{"doc": "TODO", "page": 1}]}
+{"q": "TODO: question 9 from docs/QUESTIONS.md", "expect": [{"doc": "TODO", "page": 1}]}
+{"q": "TODO: question 10 from docs/QUESTIONS.md", "expect": [{"doc": "TODO", "page": 1}]}

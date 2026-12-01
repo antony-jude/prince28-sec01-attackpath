@@ -9,8 +9,16 @@ from sqlalchemy import func, select
 
 from attackpath.config import Settings
 from attackpath.db.ingest_jobs import IngestRepository
-from attackpath.db.models import Chunk, Document, IngestItem, IngestJob, ParseFailure
+from attackpath.db.models import (
+    Chunk,
+    Document,
+    EmbeddingCache,
+    IngestItem,
+    IngestJob,
+    ParseFailure,
+)
 from attackpath.db.session import make_engine, make_sessionmaker
+from attackpath.ingest.embed import EmbeddingError, FakeEmbedder
 from attackpath.llm.gateway import FakeLLM, LLMError, LLMGateway
 from attackpath.workers.ingest import Pace, ingest_document
 
@@ -33,7 +41,7 @@ async def world(database_url, tmp_path):
     engine = make_engine(settings)
     sessionmaker = make_sessionmaker(engine)
     async with sessionmaker() as session:
-        for table in (Document, ParseFailure, IngestJob):
+        for table in (Document, ParseFailure, IngestJob, EmbeddingCache):
             await session.execute(table.__table__.delete())
         await session.commit()
     (tmp_path / "fees.md").write_text("# Fee rules\n\nFees change in 2024.", encoding="utf-8")
@@ -159,14 +167,12 @@ async def test_twenty_items_survive_worker_kill_and_restart(world):
     records += [world["record"]("broken.pdf") for _ in range(5)]
     job_id, item_ids = await world["queue"](*records)
 
-    # The worker has claimed the first item and then was killed before parsing.
     first = item_ids[0]
     async with world["ctx"]["sessionmaker"]() as session:
         item = await session.get(IngestItem, first)
         item.status, item.attempts = "running", 1
         await session.commit()
 
-    # A restarted worker safely resumes the running item.
     assert await ingest_document(world["ctx"], first) == "done"
     results = [await ingest_document(world["ctx"], item_id) for item_id in item_ids[1:]]
     assert results.count("skipped") == 14
@@ -183,7 +189,7 @@ async def test_twenty_items_survive_worker_kill_and_restart(world):
             "failed": 5,
         }
         assert len(progress["dead_letter"]) == 5
-    assert await world["count"](Document) == 1  # one distinct content hash
+    assert await world["count"](Document) == 1
 
 
 async def test_the_job_cuts_chunks_even_when_extraction_fails_and_updates_them_later(world):
@@ -202,3 +208,27 @@ async def test_the_job_cuts_chunks_even_when_extraction_fails_and_updates_them_l
         chunk = await session.scalar(select(Chunk))
     assert chunk.metadata_["kind"] == "circular" and chunk.page_no == 1
     assert await world["count"](Chunk) == chunks
+
+
+async def test_the_job_embeds_new_chunks_once_and_retries_when_the_provider_is_busy(world):
+    ctx, llm = world["ctx"], world["llm"]
+    ctx["embedder"] = FakeEmbedder()
+    _, (first,) = await world["queue"](world["record"]("fees.md"))
+    llm.script = [GOOD]
+    assert await ingest_document(ctx, first) == "done"
+    vectors = await world["count"](EmbeddingCache)
+    assert vectors == await world["count"](Chunk) >= 1
+
+    _, (again,) = await world["queue"](world["record"]("fees.md"))
+    assert await ingest_document(ctx, again) == "skipped"  # nothing new: no call, no vector
+    assert ctx["embedder"].calls == 1 and await world["count"](EmbeddingCache) == vectors
+
+    class Busy(FakeEmbedder):
+        async def embed(self, texts, *, query=False):
+            raise EmbeddingError("HTTP 429: quota", 429)
+
+    ctx["embedder"] = Busy(model="another-model")
+    _, (third,) = await world["queue"](world["record"]("fees.md"))
+    with pytest.raises(Retry):  # a full quota heals by itself: come back later
+        await ingest_document(ctx, third)
+    assert (await world["item"](third)).status == "queued"

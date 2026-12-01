@@ -1,8 +1,9 @@
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from attackpath.db.models import LlmCall
 
@@ -10,6 +11,16 @@ from attackpath.db.models import LlmCall
 async def record_call(session: AsyncSession, row: dict) -> None:
     session.add(LlmCall(**row))
     await session.commit()
+
+
+def make_recorder(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> Callable[[dict], Awaitable[None]]:
+    async def recorder(row: dict) -> None:
+        async with sessionmaker() as session:
+            await record_call(session, row)
+
+    return recorder
 
 
 class UsageRepository:

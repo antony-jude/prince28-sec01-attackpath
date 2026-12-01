@@ -36,9 +36,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = engine
         app.state.session_factory = make_sessionmaker(engine)
         logger.info("database pool initialized", extra={"pool_status": str(engine.pool.status())})
-        yield
-        logger.info("database pool disposing", extra={"pool_status": str(engine.pool.status())})
-        await engine.dispose()
+        try:
+            yield
+        finally:
+            await app.state.ingest_queue.close()
+            logger.info("database pool disposing", extra={"pool_status": str(engine.pool.status())})
+            await engine.dispose()
 
     configure_logging(app_settings.log_level)
     app = FastAPI(title=app_settings.app_name, lifespan=lifespan)

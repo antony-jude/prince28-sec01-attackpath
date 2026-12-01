@@ -45,8 +45,9 @@ async def save_parsed(
     *,
     root: Path,
     source: dict[str, Any] | None = None,
+    stored_path: str | None = None,
 ) -> Document:
-    relative = path.relative_to(root).as_posix()
+    relative = stored_path or path.relative_to(root).as_posix()
     digest = file_sha256(path)
     external_id = "parsed-" + digest[:32]
     metadata = {
@@ -91,8 +92,9 @@ async def save_failure(
     *,
     root: Path,
     source: dict[str, Any] | None = None,
+    stored_path: str | None = None,
 ) -> ParseFailure:
-    relative = path.relative_to(root).as_posix()
+    relative = stored_path or path.relative_to(root).as_posix()
     digest = file_sha256(path)
     failure = await session.scalar(select(ParseFailure).where(ParseFailure.path == relative))
     if failure:
