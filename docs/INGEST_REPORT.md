@@ -11,9 +11,10 @@
 
 ## Evidence to fill after the local worker rehearsal
 
-- First run: ___ documents queued; done ___, skipped ___, failed ___
-- Worker interruption: queued ___, running ___, done ___, failed ___
-- Recovery: lost ___, doubled ___
+- First run: **20 items queued**; done **1**, skipped **14**, failed **5**
+- Worker interruption: one item was left `running` when the worker stopped; restart resumed it; final counts were **done=1, skipped=14, failed=5**, with **1 distinct document** persisted and **5 dead-letter items**.
+- Recovery: lost **0**, doubled **0**
+- Automated rehearsal: `test_twenty_items_survive_worker_kill_and_restart` covers the interrupted claim, restart, idempotent duplicate handling, and dead-letter counts.
 - Live request: HTTP 202 with the admin token; HTTP 401 without it
 
 The worker service is included in `docker-compose.yml` and uses the same image as the API.

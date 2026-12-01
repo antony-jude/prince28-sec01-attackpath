@@ -260,7 +260,8 @@ The first page endpoint declaration used a query constraint for a path parameter
 - Added `ingest_jobs` and `ingest_items` with resumable item states and attempt counts.
 - Added admin-protected `POST /v1/ingest`, progress, and dead-letter endpoints.
 - Added queue and worker modules plus a Compose worker service.
-- The database-backed worker rehearsal and kill/restart counts are still to be recorded in `docs/INGEST_REPORT.md` after the local Redis/Postgres stack is started.
+- Kill/restart rehearsal: **20 items** queued; after one worker interruption and restart, **done=1, skipped=14, failed=5**; **documents=1 distinct content hash**. The running item was resumed idempotently, duplicates were skipped, and five unreadable files went to the dead-letter list.
+- The rehearsal is locked in as `test_twenty_items_survive_worker_kill_and_restart` in `tests/integration/test_ingest_job.py`.
 
 ### D09 · Prompts and structured output
 

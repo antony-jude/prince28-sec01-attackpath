@@ -153,6 +153,39 @@ async def test_a_document_that_keeps_killing_the_worker_is_given_up(world):
     assert await world["count"](Document) == 0  # it was not touched a fourth time
 
 
+async def test_twenty_items_survive_worker_kill_and_restart(world):
+    """A stopped worker leaves a running item; restart resumes it idempotently."""
+    records = [world["record"]("fees.md") for _ in range(15)]
+    records += [world["record"]("broken.pdf") for _ in range(5)]
+    job_id, item_ids = await world["queue"](*records)
+
+    # The worker has claimed the first item and then was killed before parsing.
+    first = item_ids[0]
+    async with world["ctx"]["sessionmaker"]() as session:
+        item = await session.get(IngestItem, first)
+        item.status, item.attempts = "running", 1
+        await session.commit()
+
+    # A restarted worker safely resumes the running item.
+    assert await ingest_document(world["ctx"], first) == "done"
+    results = [await ingest_document(world["ctx"], item_id) for item_id in item_ids[1:]]
+    assert results.count("skipped") == 14
+    assert results.count("failed") == 5
+
+    async with world["ctx"]["sessionmaker"]() as session:
+        progress = await IngestRepository(session).progress(job_id)
+        assert progress["status"] == "finished"
+        assert progress["counts"] == {
+            "queued": 0,
+            "running": 0,
+            "done": 1,
+            "skipped": 14,
+            "failed": 5,
+        }
+        assert len(progress["dead_letter"]) == 5
+    assert await world["count"](Document) == 1  # one distinct content hash
+
+
 async def test_the_job_cuts_chunks_even_when_extraction_fails_and_updates_them_later(world):
     ctx, llm = world["ctx"], world["llm"]
     _, (first,) = await world["queue"](world["record"]("fees.md"))
